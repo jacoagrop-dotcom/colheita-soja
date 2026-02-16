@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Colheita Soja 25/26 - Grupo Jacó Agro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        body { background-color: #f1f5f9; font-family: 'Inter', sans-serif; padding: 30px; }
+        .card { background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; }
+        .chart-container { position: relative; height: 180px; width: 180px; margin: 0 auto; }
+        .label-header { font-size: 11px; font-weight: 800; color: #64748b; letter-spacing: 0.05em; }
+        #modal { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); z-index: 50; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+        .modal-content { background: white; width: 95%; max-width: 1200px; max-height: 90vh; overflow-y: auto; border-radius: 16px; position: relative; }
+        thead { position: sticky; top: 0; z-index: 20; }
+        .th-main { background-color: #1e293b; color: #ffffff; padding: 12px 16px; text-transform: uppercase; font-size: 11px; font-weight: 800; }
+        .th-quality { background-color: #f59e0b; color: #ffffff; }
+        .th-prod { background-color: #15803d; color: #ffffff; }
+        .search-input { width: 100%; padding: 10px 15px; border: 2px solid #e2e8f0; border-radius: 8px; outline: none; transition: border-color 0.2s; font-weight: 600; }
+        .search-input:focus { border-color: #008744; }
+        .logo-img { height: 60px; width: auto; object-fit: contain; }
+        .status-ongoing { color: #d97706; font-weight: 800; font-size: 10px; }
+        .status-waiting { color: #94a3b8; font-weight: 800; font-size: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="modal" onclick="closeModal()">
+        <div class="modal-content p-8 shadow-2xl" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center mb-6 border-b pb-4">
+                <div>
+                    <h2 id="modalTitle" class="text-2xl font-extrabold text-slate-800 uppercase tracking-tighter">Fazenda</h2>
+                    <p class="text-sm font-bold text-slate-400 uppercase tracking-widest">Relatório Detalhado de Colheita</p>
+                </div>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-red-500 text-3xl font-bold transition-colors">&times;</button>
+            </div>
+            <div class="flex flex-col md:flex-row gap-4 mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div class="flex-grow">
+                    <label class="text-[10px] font-black text-slate-400 uppercase ml-1">Pesquisa rápida</label>
+                    <input type="text" id="searchInput" class="search-input" placeholder="🔍 Pesquisar talhão ou variedade..." onkeyup="filterTable()">
+                </div>
+                <div id="filterFarmContainer" class="hidden">
+                    <label class="text-[10px] font-black text-[#15803d] uppercase ml-1">Filtrar por Fazenda</label>
+                    <select id="farmFilter" class="search-input md:w-64 cursor-pointer text-slate-700 border-green-200" onchange="filterByFarm()">
+                        <option value="TODAS">🌍 Todas as Fazendas</option>
+                    </select>
+                </div>
+            </div>
+            <div class="overflow-x-auto rounded-xl border-2 border-slate-800 shadow-lg">
+                <table class="min-w-full divide-y divide-slate-200">
+                    <thead>
+                        <tr>
+                            <th class="th-main text-left">Fazenda</th>
+                            <th class="th-main text-left">Talhão</th>
+                            <th class="th-main text-left">Variedade</th>
+                            <th class="th-main text-center">Área (ha)</th>
+                            <th class="th-main th-quality text-center">Umid</th>
+                            <th class="th-main th-quality text-center">Imp</th>
+                            <th class="th-main th-quality text-center">Avar</th>
+                            <th class="th-main text-center">Cargas</th>
+                            <th class="th-main th-prod text-center">Média / Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="talhoesTable" class="bg-white divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card p-4 mb-8 flex flex-col md:flex-row justify-between items-center border-l-8 border-[#ffa700]">
+        <div class="flex items-center gap-6">
+            <img src="https://i.ibb.co/KjYFzDkf/PCP-novo.png" alt="Logo Grupo Jacó Agro" class="logo-img">
+            <div class="h-12 w-[1px] bg-slate-200 hidden md:block"></div>
+            <div>
+                <h1 class="text-2xl font-black text-slate-800 uppercase tracking-tight leading-none">Controle de Colheita</h1>
+                <p class="text-xs font-bold text-slate-400 mt-1 uppercase tracking-widest">Grupo Jacó Agro | Safra 2025/2026</p>
+            </div>
+        </div>
+        <div class="flex gap-4 mt-4 md:mt-0">
+            <div class="bg-slate-50 px-6 py-3 rounded-xl border border-slate-200 text-center">
+                <p class="text-[10px] font-black text-slate-400 uppercase">Área Total</p>
+                <span class="text-slate-900 text-xl font-black">28.531 ha</span>
+            </div>
+            <div class="bg-green-50 px-6 py-3 rounded-xl border border-green-100 text-center">
+                <p class="text-[10px] font-black text-green-600 uppercase">Colhido</p>
+                <span class="text-green-700 text-xl font-black">15.574 ha</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card p-8 mb-10">
+        <h2 class="label-header mb-6 uppercase flex items-center gap-2">
+            <span class="w-2 h-4 bg-slate-800 rounded"></span>
+            Produtividade Média por Fazenda (SC/HA)
+        </h2>
+        <div style="height: 450px;">
+            <canvas id="rankingChart"></canvas>
+        </div>
+    </div>
+
+    <div id="farmGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-8"></div>
+
+    <script>
+
+const fazendas = [
+    { n: "RESUMO DO GRUPO", p: 54.58, sc: 57.70, col: 15574, tot: 28531, destaque: true },
+    { n: "CHAPADA", p: 100.0, sc: 73.01, col: 928, tot: 928 },
+    { n: "GAUCHA", p: 100.0, sc: 58.28, col: 551, tot: 686 },
+    { n: "PARECIS", p: 100.0, sc: 65.58, col: 629, tot: 629 },
+    { n: "VANESSINHA", p: 100.0, sc: 52.15, col: 422, tot: 422 },
+    { n: "RAMADA", p: 100.0, sc: 59.51, col: 700, tot: 700 },
+    { n: "MARIMBONDO", p: 85.24, sc: 59.58, col: 924, tot: 1084 },
+    { n: "SAO GABRIEL 2", p: 50.04, sc: 55.45, col: 5005, tot: 17830 },
+    { n: "ESTANCIA", p: 81.49, sc: 44.46, col: 678, tot: 832 },
+    { n: "ACAIA", p: 0.0, sc: 0, col: 0, tot: 1724 },
+    { n: "SEVANI", p: 0.0, sc: 0, col: 0, tot: 605 },
+    { n: "SOLEDADE", p: 0.0, sc: 0, col: 0, tot: 200 },
+    { n: "VANESSA", p: 37.83, sc: 67.51, col: 286, tot: 756 },
+    { n: "SANTA LUZIA", p: 0.0, sc: 0, col: 0, tot: 777 },
+    { n: "SAO ROQUE", p: 0.0, sc: 0, col: 0, tot: 380 },
+    { n: "ESTRELA DO SUL", p: 0.0, sc: 0, col: 0, tot: 898 }
+];        
+
+const dadosCompletos = [
+         
+    // ACAIA
+    {f: "ACAIA", t: "AC-01", v: "DM-68i69", a: 350, s: "FALTA COLHER"},
+    {f: "ACAIA", t: "AC-02", v: "DM-68i69", a: 348, s: "FALTA COLHER"},
+    {f: "ACAIA", t: "AC-03", v: "M-6620 I2X", a: 266, dU: 236, dI: 40, c: 6, s: "EM COLHEITA"},
+    {f: "ACAIA", t: "AC-04", v: "M-6620 I2X", a: 266, s: "FALTA COLHER"},
+    {f: "ACAIA", t: "AC-05", v: "ATAQUE", a: 318, s: "FALTA COLHER"},
+    {f: "ACAIA", t: "AC-06", v: "ATAQUE", a: 138, s: "FALTA COLHER"},
+    {f: "ACAIA", t: "AC-07", v: "ATAQUE", a: 38, s: "FALTA COLHER"},
+    
+    // SEVANI
+    {f: "SEVANI", t: "SE-01", v: "DM-68i69", a: 244, dU: 1198, dI: 124, c: 22, m: 71.65, s: "100%"},
+    {f: "SEVANI", t: "SE-02", v: "DM-68i69", a: 244, dU: 1202, dI: 140, c: 21, m: 66.94, s: "100%"},
+    {f: "SEVANI", t: "SE-03", v: "ATAQUE", a: 117, s: "FALTA COLHER"},
+    
+    // ESTANCIA
+    {f: "ESTANCIA", t: "EG-01", v: "M-6620 I2X", a: 255, dU: 77, dI: 79, c: 13, m: 42.41, s: "100%"},
+    {f: "ESTANCIA", t: "EG-02", v: "M-6620 I2X", a: 235, dU: 757, dI: 81, c: 12, m: 37.95, s: "100%"},
+    {f: "ESTANCIA", t: "EG-03", v: "M-6620 I2X", a: 188, dU: 595, dI: 83, c: 13, m: 55.38, s: "100%"},
+    {f: "ESTANCIA", t: "EG-04", v: "OLIMPO", a: 154, dU: 1067, dI: 64, c: 13, s: "EM COLHEITA"},
+    
+    // PARECIS
+    {f: "PARECIS", t: "PA-01", v: "M-6620 I2X", a: 290, dU: 755, dI: 121, c: 26, m: 66.43, s: "100%"},
+    {f: "PARECIS", t: "PA-02", v: "M-6620 I2X", a: 193, dU: 620, dI: 79, c: 18, m: 66.97, s: "100%"},
+    {f: "PARECIS", t: "PA-04", v: "M-6620 I2X", a: 146, dU: 16, dI: 55, c: 14, m: 62.97, s: "100%"},
+    
+    // RAMADA
+    {f: "RAMADA", t: "RA-01", v: "OLIMPO", a: 151, dU: 814, dI: 65, c: 11, m: 54.89, s: "100%"},
+    {f: "RAMADA", t: "RA-02", v: "M-6620 I2X", a: 185, dU: 103, dI: 70, c: 14, m: 59.32, s: "100%"},
+    {f: "RAMADA", t: "RA-03", v: "M-6620 I2X", a: 151, dU: 509, dI: 74, c: 13, m: 64.91, s: "100%"},
+    {f: "RAMADA", t: "RA-04", v: "M-6620 I2X", a: 148, dU: 329, dI: 68, c: 13, m: 67.83, s: "100%"},
+    {f: "RAMADA", t: "RA-05", v: "M-6620 I2X", a: 53, dU: 45, dI: 15, c: 4, m: 48.81, s: "100%"},
+    {f: "RAMADA", t: "RA-06", v: "M-6620 I2X", a: 62, dU: 4, dI: 20, c: 6, m: 61.57, s: "100%"},
+    
+    // SOLEDADE
+    {f: "SOLEDADE", t: "SO-09", v: "TMG-22x77", a: 132, dU: 216, dI: 31, c: 4, s: "EM COLHEITA"},
+    {f: "SOLEDADE", t: "SO-10", v: "TMG-22x77", a: 68, s: "FALTA COLHER"},
+    
+    // VANESSA
+    {f: "VANESSA", t: "VA-02", v: "OLIMPO", a: 100, dU: 436, dI: 49, c: 10, m: 70.20, s: "100%"},
+    {f: "VANESSA", t: "VA-02", v: "DM-75i74", a: 62, dU: 184, dI: 31, c: 6, m: 69.17, s: "100%"},
+    {f: "VANESSA", t: "VA-03", v: "DM-75i74", a: 188, dU: 1173, dI: 98, c: 18, m: 67.19, s: "100%"},
+    {f: "VANESSA", t: "VA-04", v: "DM-75i74", a: 98, dU: 783, dI: 50, c: 10, m: 67.83, s: "100%"},
+    {f: "VANESSA", t: "VA-05", v: "ATAQUE", a: 308, dU: 2522, dI: 195, c: 27, m: 57.96, s: "100%"},
+    
+    // VANESSINHA
+    {f: "VANESSINHA", t: "VH-01", v: "DM-68i69", a: 87, dU: 754, dI: 37, c: 8, m: 62.56, s: "100%"},
+    {f: "VANESSINHA", t: "VH-02", v: "DM-68i69", a: 94, dU: 596, dI: 45, c: 9, m: 67.92, s: "100%"},
+    {f: "VANESSINHA", t: "VH-03", v: "DM-68i69", a: 96, dU: 404, dI: 38, c: 7, m: 48.11, s: "100%"},
+    {f: "VANESSINHA", t: "VH-04", v: "DM-68i69", a: 96, dU: 345, dI: 28, c: 5, m: 33.81, s: "100%"},
+    {f: "VANESSINHA", t: "VH-05", v: "OLIMPO", a: 49, dU: 297, dI: 31, c: 4, m: 48.35, s: "100%"},
+    
+    // CHAPADA
+    {f: "CHAPADA", t: "CH-21", v: "DM-75i74", a: 225, dU: 660, dI: 105, c: 18, m: 69.59, s: "100%"},
+    {f: "CHAPADA", t: "CH-22", v: "DM-75i74", a: 202, dU: 97, dI: 106, c: 18, m: 73.63, s: "100%"},
+    {f: "CHAPADA", t: "CH-27", v: "DM-75i74", a: 200, dU: 279, dI: 107, c: 18, m: 73.76, s: "100%"},
+    {f: "CHAPADA", t: "CH-28", v: "DM-75i74", a: 76, dU: 145, dI: 43, c: 8, m: 80.75, s: "100%"},
+    {f: "CHAPADA", t: "CH-30", v: "DM-75i74", a: 225, dU: 113, dI: 92, c: 18, m: 67.29, s: "100%"},
+    
+    // GAUCHA
+    {f: "GAUCHA", t: "GA-01", v: "M-6601", a: 183, dU: 915, dI: 96, c: 17, m: 67.37, s: "100%"},
+    {f: "GAUCHA", t: "GA-02", v: "M-6601", a: 165, dU: 1454, dI: 90, c: 15, m: 62.48, s: "100%"},
+    {f: "GAUCHA", t: "GA-03", v: "M-6601", a: 145, dU: 623, dI: 74, c: 12, m: 55.51, s: "100%"},
+    {f: "GAUCHA", t: "GA-04", v: "79KA72", a: 135, dU: 1519, dI: 66, c: 12, m: 56.91, s: "100%"},
+    {f: "GAUCHA", t: "GA-07", v: "M-6601", a: 58, dU: 280, dI: 23, c: 5, m: 46.65, s: "100%"},
+    
+    // MARIMBONDO
+    {f: "MARIMBONDO", t: "MA-01", v: "DM-75i74", a: 140, dU: 444, dI: 58, c: 11, m: 60.71, s: "100%"},
+    {f: "MARIMBONDO", t: "MA-02", v: "DM-75i74", a: 90, dU: 246, dI: 55, c: 7, m: 60.35, s: "100%"},
+    {f: "MARIMBONDO", t: "MA-03", v: "DM-75i74", a: 172, dU: 497, dI: 109, c: 14, m: 67.17, s: "100%"},
+    {f: "MARIMBONDO", t: "MA-04", v: "TMG-2379", a: 134, dU: 1026, dI: 117, c: 14, m: 59.79, s: "100%"},
+    {f: "MARIMBONDO", t: "MA-05", v: "TMG-2379", a: 175, dU: 768, dI: 201, c: 13, m: 52.52, s: "100%"},
+    {f: "MARIMBONDO", t: "MA-07", v: "TMG-2379", a: 80, dU: 469, dI: 49, c: 7, m: 57.06, s: "100%"},
+    {f: "MARIMBONDO", t: "MA-07 B", v: "TMG-2379", a: 145, dU: 703, dI: 147, c: 12, m: 58.54, s: "100%"},
+    {f: "MARIMBONDO", t: "MA-20", v: "TMG-2379", a: 48, dU: 193, dI: 30, c: 5, m: 51.25, s: "100%"},
+    {f: "MARIMBONDO", t: "MA-70 FUNDAO", v: "TMG-2379", a: 130, dU: 472, dI: 78, c: 9, m: 50.87, s: "100%"},
+    
+    // SANTA LUZIA
+    {f: "SANTA LUZIA", t: "SL-11", v: "OLIMPO", a: 237, s: "FALTA COLHER"},
+    {f: "SANTA LUZIA", t: "SL-15", v: "TMG-22x77", a: 53, dU: 56, dI: 13, c: 2, s: "EM COLHEITA"},
+    {f: "SANTA LUZIA", t: "SL-17", v: "TMG-22x77", a: 104, dU: 289, dI: 44, c: 6, s: "EM COLHEITA"},
+    {f: "SANTA LUZIA", t: "SL-19", v: "OLIMPO", a: 91, dU: 52, dI: 4, c: 1, s: "EM COLHEITA"},
+    {f: "SANTA LUZIA", t: "SL-23", v: "OLIMPO", a: 154, s: "FALTA COLHER"},
+    {f: "SANTA LUZIA", t: "SL-23", v: "78KA42", a: 138, s: "FALTA COLHER"},
+    
+    // SAO ROQUE
+    {f: "SAO ROQUE", t: "SR-45", v: "84KA92", a: 50, s: "FALTA COLHER"},
+    {f: "SAO ROQUE", t: "SR-50", v: "OLIMPO", a: 200, dU: 317, dI: 143, c: 18, m: 65.34, s: "100%"},
+    {f: "SAO ROQUE", t: "SR-58", v: "M-8644", a: 130, s: "FALTA COLHER"},
+    
+    // SAO GABRIEL 2
+    {f: "SAO GABRIEL 2", t: "SG-03", v: "M-6620 I2X", a: 300, dU: 1078, dI: 220, c: 24, m: 59.20, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-04", v: "M-6620 I2X", a: 326, dU: 2002, dI: 222, c: 25, m: 49.63, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-05", v: "M-6620 I2X", a: 308, dU: 1682, dI: 174, c: 24, m: 54.41, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-06", v: "M-6620 I2X", a: 100, dU: 1017, dI: 56, c: 8, m: 42.59, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-07", v: "M-6620 I2X", a: 109, dU: 1035, dI: 61, c: 8, m: 51.89, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-08", v: "OLIMPO", a: 165, dU: 358, dI: 97, c: 14, m: 62.92, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-11 A", v: "MOGI", a: 172, dU: 334, dI: 102, c: 14, m: 60.56, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-16", v: "MOGI", a: 139, dU: 158, dI: 66, c: 10, m: 50.14, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-17", v: "MOGI", a: 243, dU: 280, dI: 131, c: 18, m: 59.52, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-21", v: "MOGI", a: 232, dU: 714, dI: 130, c: 17, m: 53.43, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-22 A", v: "MOGI", a: 160, dU: 713, dI: 110, c: 12, m: 49.83, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-22 B", v: "76KA72", a: 118, dU: 218, dI: 12, c: 1, s: "EM COLHEITA"},
+    {f: "SAO GABRIEL 2", t: "SG-25", v: "MOGI", a: 81, dU: 96, dI: 32, c: 6, m: 60.06, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-26", v: "DM-68i69", a: 301, dU: 755, dI: 125, c: 18, m: 48.93, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-28", v: "DM-68i69", a: 284, dU: 282, dI: 106, c: 18, s: "EM COLHEITA"},
+    {f: "SAO GABRIEL 2", t: "SG-29", v: "DM-68i69", a: 300, dU: 288, dI: 112, c: 20, m: 56.35, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-30", v: "M-6620 I2X", a: 297, dU: 1129, dI: 143, c: 22, m: 56.70, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-32", v: "OLIMPO", a: 195, dU: 594, dI: 114, c: 15, m: 61.26, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-34", v: "OLIMPO", a: 125, dU: 751, dI: 91, c: 11, m: 42.76, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-38", v: "M-6620 I2X", a: 118, dU: 314, dI: 47, c: 9, m: 58.40, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-39", v: "M-6620 I2X", a: 212, dU: 1875, dI: 132, c: 18, m: 61.86, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-40", v: "M-6620 I2X", a: 312, dU: 361, dI: 175, c: 23, m: 62.27, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-42", v: "M-6620 I2X", a: 403, dU: 2907, dI: 259, c: 35, m: 60.46, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-44", v: "M-6620 I2X", a: 244, dU: 1502, dI: 119, c: 16, m: 44.57, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-50", v: "MOGI", a: 175, dU: 179, dI: 88, c: 12, m: 54.95, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-52", v: "OLIMPO", a: 392, dU: 2265, dI: 228, c: 38, m: 72.67, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-79", v: "MOGI", a: 205, dU: 410, dI: 113, c: 14, m: 49.29, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-80", v: "MOGI", a: 273, dU: 706, dI: 173, c: 19, m: 52.52, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-89", v: "MOGI", a: 140, dU: 410, dI: 70, c: 9, m: 42.57, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-90", v: "MOGI", a: 232, dU: 446, dI: 152, c: 17, m: 53.12, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-92", v: "MOGI", a: 130, dU: 137, dI: 73, c: 10, m: 51.33, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-310", v: "M-6620 I2X", a: 283, dU: 1902, dI: 128, c: 21, m: 52.36, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-311", v: "DM-75i74", a: 109, dU: 282, dI: 45, c: 7, m: 53.05, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-312", v: "DM-75i74", a: 183, dU: 95, dI: 94, c: 14, m: 63.50, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-314", v: "DM-75i74", a: 65, dU: 13, dI: 31, c: 5, m: 56.11, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-320", v: "M-6620 I2X", a: 241, dU: 1559, dI: 119, c: 15, m: 41.15, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-322", v: "DM-75i74", a: 130, dU: 189, dI: 78, c: 12, m: 65.28, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-324", v: "DM-75i74", a: 161, dU: 884, dI: 150, c: 15, m: 64.79, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-326", v: "DM-75i74", a: 159, dU: 715, dI: 74, c: 14, m: 56.65, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-330", v: "DM-75i74", a: 56, dU: 311, dI: 39, c: 6, m: 69.38, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-332", v: "DM-75i74", a: 215, dU: 101, dI: 114, c: 17, m: 66.55, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-333", v: "DM-75i74", a: 174, dU: 609, dI: 78, c: 12, m: 52.48, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-334", v: "DM-75i74", a: 153, dU: 1499, dI: 94, c: 13, m: 54.52, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-380", v: "DM-68i69", a: 226, dU: 475, dI: 99, c: 13, m: 44.47, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-381", v: "DM-68i69", a: 198, dU: 1076, dI: 105, c: 14, m: 53.72, s: "100%"},
+    {f: "SAO GABRIEL 2", t: "SG-382 A", v: "DM-68i69", a: 162, dU: 462, dI: 38, c: 3, s: "EM COLHEITA"},
+    {f: "SAO GABRIEL 2", t: "SG-391", v: "M-6620 I2X", a: 181, dU: 508, dI: 87, c: 14, m: 52.01, s: "100%"}
+        ];
+
+        let dadosAtuaisModal = [];
+        const grid = document.getElementById('farmGrid');
+
+        fazendas.forEach((f, i) => {
+            const card = document.createElement('div');
+            card.className = `card p-6 cursor-pointer border-t-4 ${f.destaque ? 'border-[#ffa700]' : 'border-[#008744] hover:border-slate-400'} transition-all hover:shadow-xl`;
+            card.onclick = () => openModal(f.n);
+            card.innerHTML = `
+                <div class="flex justify-between items-start mb-4">
+                    <h3 class="text-sm font-black text-slate-800 uppercase">${f.n}</h3>
+                    <span class="text-[9px] font-bold px-2 py-1 rounded bg-slate-100">${f.p}%</span>
+                </div>
+                <div class="chart-container mb-4">
+                    <canvas id="c-${i}"></canvas>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <span class="text-2xl font-black text-slate-800">${f.sc.toFixed(2)}</span>
+                        <span class="text-[9px] font-bold text-slate-400 uppercase">sc/ha</span>
+                    </div>
+                </div>
+                <div class="flex justify-between text-[10px] font-bold text-slate-400 border-t pt-4">
+                    <span>${f.col.toLocaleString()} HA COLHIDO</span>
+                    <span>TOTAL: ${f.tot.toLocaleString()} HA</span>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+
+        function openModal(farmName) {
+            const modal = document.getElementById('modal');
+            const farmFilterContainer = document.getElementById('filterFarmContainer');
+            const farmFilterSelect = document.getElementById('farmFilter');
+            const searchInput = document.getElementById('searchInput');
+            document.getElementById('modalTitle').innerText = farmName;
+            searchInput.value = '';
+            if (farmName === "RESUMO DO GRUPO") {
+                farmFilterContainer.classList.remove('hidden');
+                if (farmFilterSelect.options.length <= 1) {
+                    const nomesFazendas = [...new Set(dadosCompletos.map(d => d.f))].sort();
+                    nomesFazendas.forEach(nome => {
+                        const opt = document.createElement('option');
+                        opt.value = nome;
+                        opt.textContent = nome;
+                        farmFilterSelect.appendChild(opt);
+                    });
+                }
+                farmFilterSelect.value = "TODAS";
+                dadosAtuaisModal = [...dadosCompletos];
+            } else {
+                farmFilterContainer.classList.add('hidden');
+                dadosAtuaisModal = dadosCompletos.filter(d => d.f.toUpperCase() === farmName.toUpperCase());
+            }
+            renderTable(dadosAtuaisModal);
+            modal.style.display = 'flex';
+        }
+
+        function renderTable(dados) {
+            const tableBody = document.getElementById('talhoesTable');
+            tableBody.innerHTML = '';
+            dados.forEach(item => {
+                let statusHtml = '';
+                if (item.s === "100%") {
+                    statusHtml = `<span class="font-black text-green-700">${item.m ? item.m.toFixed(2) : '0.00'}</span>`;
+                } else if (item.s === "EM COLHEITA") {
+                    statusHtml = `<span class="status-ongoing bg-amber-100 px-2 py-1 rounded">EM ANDAMENTO</span>`;
+                } else {
+                    statusHtml = `<span class="status-waiting">FALTA COLHER</span>`;
+                }
+
+                tableBody.innerHTML += `
+                    <tr class="text-[12px] even:bg-slate-50 hover:bg-green-50 transition-colors border-b border-slate-100">
+                        <td class="px-4 py-4 text-slate-400 font-bold text-[10px] uppercase">${item.f}</td>
+                        <td class="px-4 py-4 font-extrabold text-slate-800">${item.t}</td>
+                        <td class="px-4 py-4 text-slate-600 font-medium">${item.v}</td>
+                        <td class="px-4 py-4 text-center font-bold text-slate-700">${item.a}</td>
+                        <td class="px-2 py-4 text-center text-amber-600 font-black">${item.dU || '-'}</td>
+                        <td class="px-2 py-4 text-center text-amber-600 font-black">${item.dI || '-'}</td>
+                        <td class="px-2 py-4 text-center text-amber-600 font-black">${item.dA || '-'}</td>
+                        <td class="px-4 py-4 text-center font-bold text-slate-500">${item.c || 0}</td>
+                        <td class="px-4 py-4 text-center font-black bg-slate-50 border-l border-slate-200">${statusHtml}</td>
+                    </tr>`;
+            });
+        }
+
+        function filterByFarm() {
+            const selectedFarm = document.getElementById('farmFilter').value;
+            document.getElementById('searchInput').value = '';
+            dadosAtuaisModal = selectedFarm === "TODAS" ? [...dadosCompletos] : dadosCompletos.filter(d => d.f === selectedFarm);
+            renderTable(dadosAtuaisModal);
+        }
+
+        function filterTable() {
+            const input = document.getElementById("searchInput").value.toUpperCase();
+            const filtered = dadosAtuaisModal.filter(item => 
+                item.t.toUpperCase().includes(input) || item.v.toUpperCase().includes(input)
+            );
+            renderTable(filtered);
+        }
+
+        function closeModal() { document.getElementById('modal').style.display = 'none'; }
+
+        const rankingData = [...fazendas].filter(f => !f.destaque).sort((a,b) => b.sc - a.sc);
+        new Chart(document.getElementById('rankingChart'), {
+            type: 'bar', plugins: [ChartDataLabels],
+            data: {
+                labels: rankingData.map(f => f.n),
+                datasets: [{ data: rankingData.map(f => f.sc), backgroundColor: '#1e293b', borderRadius: 4, barThickness: 18 }]
+            },
+            options: {
+                indexAxis: 'y', maintainAspectRatio: false,
+                plugins: { 
+                    legend: { display: false },
+                    datalabels: { anchor: 'end', align: 'right', offset: 8, color: '#1e293b', font: { weight: '800', size: 12 }, formatter: (v) => v > 0 ? v.toFixed(2) : '' }
+                },
+                scales: { 
+                    x: { grid: { color: '#f1f5f9' }, border: { display: false } },
+                    y: { grid: { display: false }, ticks: { font: { weight: 'bold', size: 11 } } }
+                }
+            }
+        });
+
+        fazendas.forEach((f, i) => {
+            new Chart(document.getElementById(`c-${i}`), {
+                type: 'doughnut',
+                data: { datasets: [{ data: [f.p, 100-f.p], backgroundColor: [f.destaque ? '#ffa700' : '#008744', '#f1f5f9'], borderWidth: 0 }] },
+                options: { cutout: '82%', plugins: { tooltip: { enabled: false }, legend: { display: false } } }
+            });
+        });
+    </script>
+</body>
+</html>
